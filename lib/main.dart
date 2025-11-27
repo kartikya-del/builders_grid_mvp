@@ -154,7 +154,7 @@ class _MyAppState extends State<MyApp> {
       title: "Builder's Grid",
       debugShowCheckedModeBanner: false,
       theme: ThemeData(primarySwatch: Colors.indigo),
-      home: loggedIn ? const HomeScreen() : const LoginScreen(),
+      home: loggedIn ? HomeScreen() : LoginScreen(),
     );
   }
 }
@@ -166,7 +166,7 @@ class HomeScreen extends StatelessWidget {
     await Supabase.instance.client.auth.signOut();
     if (Navigator.of(context).mounted) {
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        MaterialPageRoute(builder: (_) => LoginScreen()),
         (_) => false,
       );
     }

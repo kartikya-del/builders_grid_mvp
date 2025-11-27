@@ -43,3 +43,37 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+build/
+.dart_tool/
+.packages
+.pub/
+.flutter-plugins
+.flutter-plugins-dependencies
+generated_plugin_registrant.dart
+
+# Android
+android/local.properties
+
+# iOS
+ios/Flutter/Flutter.podspec
+ios/Pods/
+ios/Runner.xcworkspace/
+ios/Runner/Generated.xcconfig
+ios/Flutter/Generated.xcconfig
+
+# Web
+web/.dart_tool/
+
+# Supabase
+.supabase/
+supabase/.temp/
+.env
+.env.*
+
+# VSCode
+.vscode/
+
+# System garbage
+Thumbs.db
+Desktop.ini
+*.log
