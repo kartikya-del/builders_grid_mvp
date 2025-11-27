@@ -1,0 +1,41 @@
+name: builders_grid_mvp
+description: A proof-based productivity and execution MVP for Builder's Grid.
+publish_to: "none"
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # UI
+  cupertino_icons: ^1.0.6
+  flutter_hooks: ^0.20.5
+
+  # State management (optional - kept)
+  hooks_riverpod: ^2.4.0
+
+  # Supabase client (1.x matches .execute() in our service code)
+  supabase_flutter: ^2.1.8
+
+
+  # Image picker for web uploads (stable)
+  file_picker: ^5.2.2
+
+  # Charts for profile metrics (use fl_chart which is compatible)
+  fl_chart: ^0.69.0
+
+  # HTTP for Cloudinary upload
+  http: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/

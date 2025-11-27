@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta name="google-signin-client_id"
+        content="982088149756-iig2uqhf0a6ner31grkkava3kptt4tlg.apps.googleusercontent.com">
+
+  <!-- This one does NOT cause redirect issues -->
+  <meta name="supabase-oauth-redirect-to" content="http://localhost:52120/">
+
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="Builder's Grid MVP">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="builders_grid_mvp">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <link rel="icon" type="image/png" href="favicon.png"/>
+  <title>builders_grid_mvp</title>
+  <link rel="manifest" href="manifest.json">
+
+  <!-- 🔥 FIX: Redirect OAuth code BEFORE Flutter loads -->
+ <script>
+  (function() {
+    try {
+      const url = new URL(window.location.href);
+      const qs = url.search || "";
+
+      // only forward if the full query string contains both code and state
+      if (qs.indexOf("code=") !== -1 && qs.indexOf("state=") !== -1) {
+        // forward entire query string (code + state + anything else)
+        window.location.replace("https://dqnlaqxjejaedxtoxllq.supabase.co/auth/v1/callback" + qs);
+      }
+    } catch (err) {
+      // keep this minimal and silent; log for dev visibility
+      console.error("Redirect helper error:", err);
+    }
+  })();
+</script>
+
+
+
+</head>
+<body>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
