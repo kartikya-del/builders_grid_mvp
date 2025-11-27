@@ -1,7 +1,7 @@
 // lib/screens/tasks_screen.dart
 import 'package:flutter/material.dart';
-import '../services/supabase_service.dart';
-import '../services/cloudinary_service.dart';
+import '../services/tasks_service.dart';
+import '../models/task.dart';
 
 class TasksScreen extends StatefulWidget {
   const TasksScreen({Key? key}) : super(key: key);
@@ -14,11 +14,11 @@ class _TasksScreenState extends State<TasksScreen> with SingleTickerProviderStat
   late TabController _tabController;
   bool loading = true;
 
-  List<Map<String, dynamic>> todayTasks = [];
-  List<Map<String, dynamic>> upcomingTasks = [];
-  List<Map<String, dynamic>> overdueTasks = [];
+  List<Task> todayTasks = [];
+  List<Task> upcomingTasks = [];
+  List<Task> overdueTasks = [];
 
-  final supabaseService = SupabaseService();   // ✅ FIX: instance service
+  final tasksService = TasksService();
 
   @override
   void initState() {
@@ -30,19 +30,37 @@ class _TasksScreenState extends State<TasksScreen> with SingleTickerProviderStat
   Future<void> _loadAll() async {
     setState(() => loading = true);
 
-    final today = DateTime.now();
-    final todayStr = today.toIso8601String().split('T').first;
+    try {
+      // fetch all tasks for current user (then split client-side)
+      final all = await tasksService.fetchTasks(limit: 1000);
 
-    todayTasks = await supabaseService.fetchTasksForDate(todayStr);
+      final now = DateTime.now();
+      final todayStart = DateTime(now.year, now.month, now.day);
+      final todayEnd = todayStart.add(const Duration(days: 1));
 
-    final from = today;
-    final to = today.add(const Duration(days: 14));
+      todayTasks = all.where((t) {
+        if (t.dueAt == null) return false;
+        return t.dueAt!.isAfter(todayStart) && t.dueAt!.isBefore(todayEnd);
+      }).toList();
 
-    upcomingTasks = await supabaseService.fetchUpcomingTasks(from, to);
+      upcomingTasks = all.where((t) {
+        if (t.dueAt == null) return false;
+        return t.dueAt!.isAfter(todayEnd) && t.dueAt!.isBefore(now.add(const Duration(days: 14)));
+      }).toList();
 
-    overdueTasks = await supabaseService.fetchOverdueTasks(today);
-
-    setState(() => loading = false);
+      overdueTasks = all.where((t) {
+        if (t.dueAt == null) return false;
+        return t.dueAt!.isBefore(todayStart) && !t.completed;
+      }).toList();
+    } catch (e) {
+      // show error and keep lists empty
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to load tasks: $e')));
+      todayTasks = [];
+      upcomingTasks = [];
+      overdueTasks = [];
+    } finally {
+      setState(() => loading = false);
+    }
   }
 
   Future<void> _openCreate() async {
@@ -50,45 +68,31 @@ class _TasksScreenState extends State<TasksScreen> with SingleTickerProviderStat
     await _loadAll();
   }
 
-  Future<void> _markDone(Map<String, dynamic> task) async {
-    final res = await showDialog<Map<String, dynamic>>(
+  Future<void> _markDone(Task task) async {
+    final res = await showDialog<String?>(
       context: context,
       builder: (_) => const _DoneDialog(),
     );
 
     if (res == null) return;
 
-    if (res['action'] == 'upload') {
-      final url = await CloudinaryService.uploadImage();
-      final created = await supabaseService.createLog({
-        'task_id': task['id'],
-        'proof_url': url,
-        'status': 'completed',
-      });
-
-      if (created != null) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Marked completed')));
+    try {
+      if (res == 'upload') {
+        // Placeholder: we don't have Cloudinary wiring in this step.
+        // Mark completed without proof for now.
+        await tasksService.updateTask(task.id, completed: true, status: 'done');
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Failed to save log')));
+        await tasksService.updateTask(task.id, completed: true, status: 'skipped');
       }
-    } else {
-      final created = await supabaseService.createLog({
-        'task_id': task['id'],
-        'proof_url': null,
-        'status': 'skipped',
-      });
-
-      if (created != null) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Marked skipped')));
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Failed to save log')));
-      }
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Marked completed')));
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to mark: $e')));
     }
 
     await _loadAll();
   }
 
-  Widget _buildList(List<Map<String, dynamic>> list) {
+  Widget _buildList(List<Task> list) {
     if (list.isEmpty) return const Center(child: Text('No tasks'));
 
     return ListView.separated(
@@ -97,13 +101,13 @@ class _TasksScreenState extends State<TasksScreen> with SingleTickerProviderStat
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, i) {
         final t = list[i];
-        final due = t['due_date'];
-        final dueStr = due != null ? due.toString().split('T').first : 'No due date';
+        final due = t.dueAt;
+        final dueStr = due != null ? due.toLocal().toString().split(' ')[0] : 'No due date';
 
         return Card(
           child: ListTile(
-            title: Text(t['title'] ?? ''),
-            subtitle: Text('${t['description'] ?? ''}\nDue: $dueStr'),
+            title: Text(t.title),
+            subtitle: Text('${t.description ?? ''}\nDue: $dueStr'),
             isThreeLine: true,
             trailing: ElevatedButton(
               onPressed: () => _markDone(t),
@@ -169,14 +173,14 @@ class _DoneDialog extends StatelessWidget {
       title: const Text('Mark task'),
       content: const Text('Choose how you want to mark this task. Upload a photo or skip.'),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, {'action': 'skip'}), child: const Text('Skip')),
-        ElevatedButton(onPressed: () => Navigator.pop(context, {'action': 'upload'}), child: const Text('Upload Photo')),
+        TextButton(onPressed: () => Navigator.pop(context, 'skip'), child: const Text('Skip')),
+        ElevatedButton(onPressed: () => Navigator.pop(context, 'upload'), child: const Text('Upload Photo')),
       ],
     );
   }
 }
 
-// CreateTask screen with planned date + due date
+// CreateTask screen with planned date + due date (uses TasksService.createTask)
 class _CreateTaskScreen extends StatefulWidget {
   const _CreateTaskScreen({Key? key}) : super(key: key);
 
@@ -191,7 +195,7 @@ class __CreateTaskScreenState extends State<_CreateTaskScreen> {
   DateTime? _due;
   bool _saving = false;
 
-  final supabaseService = SupabaseService(); // INSTANCE FIX
+  final tasksService = TasksService();
 
   @override
   void dispose() {
@@ -229,21 +233,20 @@ class __CreateTaskScreenState extends State<_CreateTaskScreen> {
 
     setState(() => _saving = true);
 
-    final created = await supabaseService.createTask(
-      title: title,
-      description: _desc.text.trim().isEmpty ? null : _desc.text.trim(),
-      plannedDate: _planned,
-      due: _due,
-    );
+    try {
+      await tasksService.createTask(
+        title: title,
+        description: _desc.text.trim().isEmpty ? null : _desc.text.trim(),
+        dueAt: _due,
+        points: 0,
+      );
 
-    setState(() => _saving = false);
-
-    if (created == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Failed to create task')));
-      return;
+      Navigator.pop(context);
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to create task: $e')));
+    } finally {
+      setState(() => _saving = false);
     }
-
-    Navigator.pop(context);
   }
 
   @override
