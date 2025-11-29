@@ -7,42 +7,46 @@ class TasksService {
   final String table = 'tasks';
 
   // Create a task
+   // Create a task
   Future<Task> createTask({
-  required String title,
-  String? description,
-  DateTime? dueAt,
-  int points = 0,
-}) async {
-  final user = supabase.auth.currentUser;
+    required String title,
+    String? description,
+    DateTime? plannedAt,   // <--- new
+    DateTime? dueAt,
+    int points = 0,
+  }) async {
+    final user = supabase.auth.currentUser;
 
-  // DEBUG — check whether user is logged in
-  print('DEBUG USER: ${user?.id}');
+    // DEBUG — check whether user is logged in
+    print('DEBUG USER: ${user?.id}');
 
-  // Build payload BEFORE insert
-  final payload = {
-    'user_id': user?.id,
-    'title': title,
-    'description': description,
-    'due_at': dueAt?.toUtc().toIso8601String(),
-    'points': points,
-  };
+    // Build payload BEFORE insert
+    final payload = {
+      'user_id': user?.id,
+      'title': title,
+      'description': description,
+      // include planned_at and due_at (nullable)
+      'planned_at': plannedAt?.toUtc().toIso8601String(),
+      'due_at': dueAt?.toUtc().toIso8601String(),
+      'points': points,
+    };
 
-  print('DEBUG PAYLOAD: $payload');
+    print('DEBUG PAYLOAD: $payload');
 
-  if (user?.id == null) {
-    throw Exception('Not authenticated — cannot create task');
+    if (user?.id == null) {
+      throw Exception('Not authenticated — cannot create task');
+    }
+
+    final res = await supabase
+        .from(table)
+        .insert(payload)
+        .select()
+        .single();
+
+    if (res == null) throw Exception('Failed to create task (null response)');
+
+    return Task.fromJson(Map<String, dynamic>.from(res as Map));
   }
-
-  final res = await supabase
-      .from(table)
-      .insert(payload)
-      .select()
-      .single();
-
-  if (res == null) throw Exception('Failed to create task (null response)');
-
-  return Task.fromJson(Map<String, dynamic>.from(res as Map));
-}
 
   // Fetch list of tasks for the current user
   Future<List<Task>> fetchTasks({
